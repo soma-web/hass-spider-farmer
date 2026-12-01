@@ -4,14 +4,32 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
+import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from .conftest import FakeBroker
+from .conftest import DEV_STA, SERIAL, FakeBroker
 
 
-async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+async def _setup(
+    hass: HomeAssistant, entry: MockConfigEntry, *, enable_advanced_light: bool = False
+) -> None:
+    if enable_advanced_light:
+        registry = er.async_get(hass)
+        for domain, key, object_id in (
+            ("time", "light_on_time", "tent_light_on"),
+            ("time", "light_off_time", "tent_light_off"),
+            ("number", "light_schedule_brightness", "tent_light_target_brightness"),
+            ("number", "light_schedule_fade", "tent_light_sunrise_sunset"),
+        ):
+            registry.async_get_or_create(
+                domain,
+                "spider_farmer",
+                f"{SERIAL}_{key}",
+                suggested_object_id=object_id,
+            )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
@@ -45,6 +63,43 @@ async def test_controls_state(
     assert fan.attributes["percentage"] == 20
     assert fan.attributes["oscillating"] is False
     assert hass.states.get("light.tent_light").state == "off"
+
+
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [
+        ({"modeType": 13, "level": 0}, "off"),
+        ({"modeType": 13, "level": 2}, "on"),
+        ({"on": 0, "level": 2}, "off"),
+        ({"on": 1, "level": 0}, "on"),
+        ({"modeType": 13}, "unknown"),
+        ({"level": None}, "unknown"),
+        ({"level": -1}, "unknown"),
+    ],
+)
+async def test_fan_status_without_on_field(
+    hass: HomeAssistant, config_entry: MockConfigEntry, broker: list[FakeBroker], status, expected
+) -> None:
+    await _setup(hass, config_entry)
+    broker[0].reply("getDevSta", {**DEV_STA, "fan": status, "blower": status})
+    await hass.async_block_till_done()
+    assert hass.states.get("fan.tent_circulation_fan").state == expected
+    assert hass.states.get("fan.tent_exhaust_fan").state == expected
+    assert broker[0].commands == []
+
+
+async def test_german_entity_names(
+    hass: HomeAssistant, config_entry: MockConfigEntry, broker: list[FakeBroker]
+) -> None:
+    hass.config.language = "de"
+    await _setup(hass, config_entry)
+    registry = er.async_get(hass)
+    humidity = registry.async_get_entity_id("sensor", "spider_farmer", f"{SERIAL}_humidity")
+    temperature = registry.async_get_entity_id("sensor", "spider_farmer", f"{SERIAL}_temperature")
+    fan = registry.async_get_entity_id("fan", "spider_farmer", f"{SERIAL}_fan")
+    assert hass.states.get(humidity).attributes["friendly_name"] == "Tent Luftfeuchtigkeit"
+    assert hass.states.get(temperature).attributes["friendly_name"] == "Tent Lufttemperatur"
+    assert hass.states.get(fan).attributes["friendly_name"] == "Tent Umluft"
 
 
 async def test_switch_sends_full_outlet_config(
@@ -144,7 +199,7 @@ async def test_light_mode_select(
 async def test_schedule_brightness_number(
     hass: HomeAssistant, config_entry: MockConfigEntry, broker: list[FakeBroker]
 ) -> None:
-    await _setup(hass, config_entry)
+    await _setup(hass, config_entry, enable_advanced_light=True)
     entity_id = "number.tent_light_target_brightness"
     assert hass.states.get(entity_id).state == "80"
 
@@ -218,7 +273,7 @@ async def test_diagnostics_are_redacted(
 async def test_light_time_window_entities(
     hass: HomeAssistant, config_entry: MockConfigEntry, broker: list[FakeBroker]
 ) -> None:
-    await _setup(hass, config_entry)
+    await _setup(hass, config_entry, enable_advanced_light=True)
     assert hass.states.get("time.tent_light_on").state == "18:00:00"
     assert hass.states.get("time.tent_light_off").state == "06:00:00"
     assert float(hass.states.get("sensor.tent_light_duration").state) == 12

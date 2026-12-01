@@ -15,11 +15,13 @@ from .const import (
     CONF_DEVICES,
     CONF_MQTT_PASSWORD,
     CONF_MQTT_USERNAME,
+    CONF_OUTLET_NAMES,
     CONF_TOKEN,
     CONF_USER_ID,
     DOMAIN,
 )
-from .sfcloud import ApiError, CannotConnect, SpiderFarmerApi
+from .sfcloud import ApiError, CannotConnect, SpiderFarmerApi, SpiderFarmerError
+from .sfcloud.outlet_names import outlet_device_type, parse_outlet_names
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -109,6 +111,22 @@ class SpiderFarmerConfigFlow(ConfigFlow, domain=DOMAIN):
                     # Stored so the integration runs on MQTT alone (D11).
                     CONF_DEVICES: [d.raw for d in devices],
                 }
+                names = {}
+                for device in devices:
+                    device_type = outlet_device_type(device.product_type)
+                    if device_type is None:
+                        continue
+                    try:
+                        raw_names = await self._api.get_socket_names(device.serial, device_type)
+                    except SpiderFarmerError:
+                        _LOGGER.info("Cloud outlet names unavailable during login")
+                    else:
+                        if isinstance(raw_names, dict):
+                            names[device.serial] = parse_outlet_names(raw_names)
+                if self.source == SOURCE_REAUTH:
+                    previous = self._get_reauth_entry().data.get(CONF_OUTLET_NAMES, {})
+                    names = {**previous, **names}
+                data[CONF_OUTLET_NAMES] = names
                 if self.source == SOURCE_REAUTH:
                     self._abort_if_unique_id_mismatch(reason="wrong_account")
                     return self.async_update_reload_and_abort(

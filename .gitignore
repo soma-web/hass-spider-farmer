@@ -11,6 +11,8 @@ venv/
 .ruff_cache/
 .mypy_cache/
 .coverage
+coverage.xml
+coverage.json
 htmlcov/
 
 # Local secrets / CLI session (token, MQTT password)

@@ -145,8 +145,23 @@ class SpiderFarmerApi:
                 devices.setdefault(device.serial, device)
         return list(devices.values())
 
-    async def get_socket_names(self, serial: str) -> Any:
-        return await self.call("udm/getSocketCustomizeName/v2", {"deviceSerialnum": serial})
+    async def get_socket_names(self, serial: str, device_type: int) -> Any:
+        """Read cloud outlet aliases; deviceType is required for a non-null result."""
+        return await self.call(
+            "udm/getSocketCustomizeName/v2",
+            {"deviceType": device_type, "deviceSerialnum": serial},
+        )
+
+    async def set_socket_name(self, serial: str, device_type: int, outlet: int, name: str) -> None:
+        """Write one alias only, preserving the other outlet names."""
+        if not 1 <= outlet <= 10:
+            raise ValueError("Outlet number must be between 1 and 10")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("Outlet name must not be blank")
+        await self.call(
+            "udm/setSocketCustomizeName/v2",
+            {"deviceType": device_type, "deviceSerialnum": serial, f"chap{outlet}": name},
+        )
 
     # ---- history -----------------------------------------------------------
 

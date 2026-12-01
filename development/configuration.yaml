@@ -1,0 +1,19 @@
+# Minimal cloud-integration lab: no automatic LAN/Bluetooth device discovery.
+homeassistant:
+  name: Spider Farmer Lab
+  time_zone: Europe/Berlin
+  country: DE
+  unit_system: metric
+frontend:
+config:
+api:
+history:
+logbook:
+system_health:
+recorder:
+  purge_keep_days: 2
+  commit_interval: 30
+logger:
+  default: warning
+  logs:
+    custom_components.spider_farmer: info

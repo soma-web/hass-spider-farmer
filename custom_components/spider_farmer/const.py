@@ -9,6 +9,7 @@ CONF_MQTT_USERNAME = "mqtt_username"
 CONF_MQTT_PASSWORD = "mqtt_password"
 CONF_DEVICES = "devices"
 CONF_HISTORY_IMPORTED = "history_imported"
+CONF_OUTLET_NAMES = "outlet_names"
 
 # Fallback poll when the device stops pushing (it normally pushes every ~6 s).
 POLL_INTERVAL_SECONDS = 60
