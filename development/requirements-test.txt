@@ -1,0 +1,6 @@
+# Keep local tests and CI on the same known HA test framework.
+# This framework installs HA 2026.10.4; the interactive Docker lab uses 2026.11.1.
+pytest-homeassistant-custom-component==0.13.375
+aiomqtt==2.5.1
+pytest-cov==7.1.0
+ruff==0.14.4

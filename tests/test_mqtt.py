@@ -61,6 +61,51 @@ def test_handle_ignores_garbage() -> None:
     assert received == []
 
 
+def test_partial_reports_preserve_other_components_but_replace_supplied_blocks() -> None:
+    mqtt, _, _ = make()
+
+    def report(data):
+        mqtt._handle(
+            DEVICE.up_topic,
+            json.dumps(
+                {
+                    "method": "getDevSta",
+                    "pid": "S1",
+                    "code": 200,
+                    "data": data,
+                }
+            ).encode(),
+        )
+
+    report({"sensor": {"temp": 21, "humi": 60}, "fan": {"on": 1, "level": 2}})
+    sensor_updated = mqtt.states["S1"].dev_updated["sensor"]
+    report({"light": {"level": 80}})
+    assert mqtt.states["S1"].dev["sensor"] == {"temp": 21, "humi": 60}
+    assert mqtt.states["S1"].dev_updated["sensor"] == sensor_updated
+    report({"fan": {"level": 0}, "sensors": []})
+    assert mqtt.states["S1"].dev["fan"] == {"level": 0}  # no stale on: 1
+    report({"sensor": None})
+    assert mqtt.states["S1"].dev["sensor"] is None
+    assert mqtt.states["S1"].dev["light"] == {"level": 80}
+
+
+def test_rejected_status_does_not_replace_data_or_refresh_component_age() -> None:
+    mqtt, _, _ = make()
+    mqtt._handle(
+        DEVICE.up_topic,
+        json.dumps(
+            {
+                "method": "getDevSta",
+                "pid": "S1",
+                "code": 500,
+                "data": {"sensor": {"temp": 99}},
+            }
+        ).encode(),
+    )
+    assert mqtt.states["S1"].dev is None
+    assert mqtt.states["S1"].dev_updated == {}
+
+
 async def test_request_publishes_on_down_topic() -> None:
     mqtt, client, _ = make()
     await mqtt.request("S1", "getDevSta")

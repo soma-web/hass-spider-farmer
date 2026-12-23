@@ -10,7 +10,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import LIGHT_MODES, MODE_MANUAL
 from .coordinator import SpiderFarmerConfigEntry, SpiderFarmerCoordinator
-from .entity import SpiderFarmerEntity
+from .entity import SpiderFarmerEntity, async_track_entities
 
 MODE_BY_OPTION = {option: mode for mode, option in LIGHT_MODES.items()}
 
@@ -21,10 +21,14 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     coordinator = entry.runtime_data
-    async_add_entities(
-        SpiderFarmerLightMode(coordinator, serial)
-        for serial, state in coordinator.mqtt.states.items()
-        if "light" in (state.dev or {})
+    async_track_entities(
+        entry,
+        async_add_entities,
+        lambda: (
+            SpiderFarmerLightMode(coordinator, serial)
+            for serial, state in coordinator.mqtt.states.items()
+            if "light" in (state.dev or {})
+        ),
     )
 
 

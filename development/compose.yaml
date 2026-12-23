@@ -1,0 +1,18 @@
+name: spider-farmer-lab
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:2026.11.1@sha256:6785d1eca68747a524c156faae1b139ed415c07357386ae6fe17291986e59e82
+    container_name: spider-farmer-ha-lab
+    restart: "no"
+    ports:
+      - "127.0.0.1:18124:8123"
+    environment:
+      TZ: Europe/Berlin
+    volumes:
+      - ./private/config:/config
+      - ../custom_components/spider_farmer:/config/custom_components/spider_farmer:ro
+    cpus: 2.0
+    mem_limit: 2g
+    pids_limit: 512
+    labels:
+      purpose: spider-farmer-outlet-name-testing

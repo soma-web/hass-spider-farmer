@@ -32,6 +32,7 @@ import aiohttp
 sys.path.append(str(Path(__file__).resolve().parents[1] / "custom_components" / "spider_farmer"))
 
 from sfcloud import AuthError, Device, SpiderFarmerApi, SpiderFarmerMqtt
+from sfcloud.outlet_names import outlet_device_type
 
 SESSION_FILE = Path("sf.session.json")
 
@@ -100,7 +101,10 @@ async def cmd_devices(api: SpiderFarmerApi, args: argparse.Namespace) -> None:
         dump(d.raw if args.raw else d.info)
         if args.raw:
             print("-- socket names --")
-            dump(await api.get_socket_names(d.serial))
+            if (device_type := outlet_device_type(d.product_type)) is not None:
+                dump(await api.get_socket_names(d.serial, device_type))
+            else:
+                print("(cloud outlet names not verified for this model)")
 
 
 def make_mqtt(session: dict[str, Any], devices: list[Device], **kwargs: Any) -> SpiderFarmerMqtt:

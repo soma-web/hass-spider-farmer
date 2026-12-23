@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import time
 from typing import Any
 
 from homeassistant.components.light import ATTR_BRIGHTNESS, ColorMode, LightEntity
@@ -11,7 +12,7 @@ from homeassistant.util.color import brightness_to_value, value_to_brightness
 
 from .const import MODE_MANUAL
 from .coordinator import SpiderFarmerConfigEntry, SpiderFarmerCoordinator
-from .entity import SpiderFarmerEntity
+from .entity import SpiderFarmerEntity, async_track_entities, light_schedule
 
 LEVEL_RANGE = (1, 100)
 
@@ -22,10 +23,14 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     coordinator = entry.runtime_data
-    async_add_entities(
-        SpiderFarmerLight(coordinator, serial)
-        for serial, state in coordinator.mqtt.states.items()
-        if "light" in (state.dev or {})
+    async_track_entities(
+        entry,
+        async_add_entities,
+        lambda: (
+            SpiderFarmerLight(coordinator, serial)
+            for serial, state in coordinator.mqtt.states.items()
+            if "light" in (state.dev or {})
+        ),
     )
 
 
@@ -38,6 +43,7 @@ class SpiderFarmerLight(SpiderFarmerEntity, LightEntity):
     """
 
     _attr_translation_key = "light"
+    _live_component = "light"
     _attr_color_mode = ColorMode.BRIGHTNESS
     _attr_supported_color_modes = {ColorMode.BRIGHTNESS}
 
@@ -60,7 +66,17 @@ class SpiderFarmerLight(SpiderFarmerEntity, LightEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        return {"mode_type": self.config("device", "light").get("modeType")}
+        period = light_schedule(self.device_state)
+        return {
+            "mode_type": self.config("device", "light").get("modeType"),
+            "daily_light_window": {
+                "start_seconds": period.get("startTime"),
+                "end_seconds": period.get("endTime"),
+                "brightness": period.get("brightness"),
+            }
+            if period
+            else None,
+        }
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         patch: dict[str, Any] = {"modeType": MODE_MANUAL, "mOnOff": 1}
@@ -74,3 +90,11 @@ class SpiderFarmerLight(SpiderFarmerEntity, LightEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self.async_set_config(["device", "light"], {"modeType": MODE_MANUAL, "mOnOff": 0})
+
+    async def async_set_daily_light_schedule(
+        self, start_time: time, end_time: time, brightness: int
+    ) -> None:
+        """Set and activate one daily window, including on an unconfigured light."""
+        await self.coordinator.async_set_daily_light_schedule(
+            self._serial, start_time, end_time, brightness
+        )

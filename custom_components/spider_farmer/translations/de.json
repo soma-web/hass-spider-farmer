@@ -69,6 +69,18 @@
       }
     },
     "sensor": {
+      "temperature": {
+        "name": "Lufttemperatur"
+      },
+      "humidity": {
+        "name": "Luftfeuchtigkeit"
+      },
+      "co2": {
+        "name": "Kohlendioxid"
+      },
+      "wifi_signal": {
+        "name": "WLAN-Signalstärke"
+      },
       "vpd": {
         "name": "VPD"
       },
@@ -112,11 +124,48 @@
       "light_off_time": {
         "name": "Licht aus"
       }
+    },
+    "text": {
+      "outlet_name": {
+        "name": "Steckdose {number} Name"
+      }
+    },
+    "button": {
+      "refresh_outlet_names": {
+        "name": "Steckdosennamen aktualisieren"
+      }
+    }
+  },
+  "services": {
+    "set_daily_light_schedule": {
+      "name": "Tägliches Lichtzeitfenster einstellen",
+      "description": "Ein tägliches PS5-Lichtfenster einstellen und aktivieren. Kann das Licht sofort verändern. Ende vor Start gilt über Mitternacht. Mehrere Zeitfenster und aktive Pflanzpläne werden abgelehnt.",
+      "fields": {
+        "start_time": {"name": "Startzeit", "description": "Uhrzeit nach der lokalen Uhr des Controllers."},
+        "end_time": {"name": "Endzeit", "description": "Muss von der Startzeit abweichen."},
+        "brightness": {"name": "Helligkeit", "description": "Lichtleistung im Zeitfenster von 1 bis 100 Prozent."}
+      }
     }
   },
   "exceptions": {
+    "daily_schedule_unsupported": {"message": "Das einfache tägliche Lichtfenster unterstützt nur SF-GGS-PS5."},
+    "daily_schedule_invalid": {"message": "Wähle unterschiedliche Start-/Endzeiten nach der lokalen Controller-Uhr und eine Helligkeit von 1 bis 100 Prozent."},
+    "daily_schedule_complex": {"message": "Der Controller hat einen komplexen oder ungültigen Lichtplan oder einen aktiven Pflanzplan. Bearbeite ihn zuerst in der Spider-Farmer-App."},
+    "daily_schedule_missing": {"message": "Lege zuerst mit der Aktion Tägliches Lichtzeitfenster einstellen ein Fenster mit Startzeit, Endzeit und Helligkeit an."},
     "command_failed": {
       "message": "Der Befehl konnte nicht an den Spider-Farmer-Controller gesendet werden. Prüfe, ob er online ist."
+    },
+    "names_auth_required": {
+      "message": "Melde dich für die Steckdosennamen erneut an. Die bestehende Gerätesteuerung läuft weiter."
+    },
+    "names_failed": {
+      "message": "Die Steckdosennamen konnten nicht gelesen oder geschrieben werden. Prüfe die Verbindung und aktualisiere die Namen."
+    },
+    "name_invalid": {
+      "message": "Gib einen nicht leeren Steckdosennamen ein."
+    },
+    "name_unconfirmed": {
+      "message": "Die Cloud hat den gewünschten Namen nicht bestätigt. Aktualisiere die Namen vor einem weiteren Versuch."
     }
   }
 }

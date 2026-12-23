@@ -18,7 +18,7 @@ import time
 import uuid
 from collections import defaultdict
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import aiomqtt
@@ -52,6 +52,7 @@ class DeviceState:
     sys: dict[str, Any] | None = None
     dev: dict[str, Any] | None = None
     config: dict[str, Any] | None = None
+    dev_updated: dict[str, float] = field(default_factory=dict)
 
 
 def _msg_id() -> str:
@@ -195,11 +196,21 @@ class SpiderFarmerMqtt:
         _LOGGER.debug("MQTT %s (%s): %s", topic, method, msg)
 
         state = self.states.get(serial) if serial else None
-        if state is not None and isinstance(msg.get("data"), dict):
+        if (
+            state is not None
+            and isinstance(msg.get("data"), dict)
+            and msg.get("code", 200) in (200, "200")
+        ):
             if method == GET_SYS_STA:
                 state.sys = msg["data"]
             elif method == GET_DEV_STA:
-                state.dev = msg["data"]
+                # Reports may cover only some components. Each supplied block
+                # is a snapshot: replace it (including null/empty values), but
+                # do not drop unrelated blocks. In particular do not deep-merge
+                # an old fan.on into a newer level-only fan report.
+                state.dev = {**(state.dev or {}), **msg["data"]}
+                now = time.monotonic()
+                state.dev_updated.update(dict.fromkeys(msg["data"], now))
             elif method == GET_CONFIG_FILE:
                 state.config = msg["data"]
 

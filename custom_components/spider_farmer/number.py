@@ -8,7 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import SpiderFarmerConfigEntry, SpiderFarmerCoordinator
-from .entity import SpiderFarmerEntity, light_schedule
+from .entity import SpiderFarmerEntity, async_track_entities, light_schedule
 
 
 async def async_setup_entry(
@@ -17,15 +17,17 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     coordinator = entry.runtime_data
-    entities: list[NumberEntity] = []
-    for serial, state in coordinator.mqtt.states.items():
-        dev = state.dev or {}
-        if "fan" in dev:
-            entities.append(SpiderFarmerOscillation(coordinator, serial))
-        if "light" in dev and light_schedule(state):
-            entities.append(SpiderFarmerScheduleBrightness(coordinator, serial))
-            entities.append(SpiderFarmerScheduleFade(coordinator, serial))
-    async_add_entities(entities)
+
+    def discover():
+        for serial, state in coordinator.mqtt.states.items():
+            dev = state.dev or {}
+            if "fan" in dev:
+                yield SpiderFarmerOscillation(coordinator, serial)
+            if "light" in dev:
+                yield SpiderFarmerScheduleBrightness(coordinator, serial)
+                yield SpiderFarmerScheduleFade(coordinator, serial)
+
+    async_track_entities(entry, async_add_entities, discover)
 
 
 class SpiderFarmerOscillation(SpiderFarmerEntity, NumberEntity):
@@ -52,6 +54,7 @@ class SpiderFarmerScheduleBrightness(SpiderFarmerEntity, NumberEntity):
 
     _attr_translation_key = "schedule_brightness"
     _attr_entity_category = EntityCategory.CONFIG
+    _attr_entity_registry_enabled_default = False
     _attr_native_min_value = 1
     _attr_native_max_value = 100
     _attr_native_step = 1
@@ -74,6 +77,7 @@ class SpiderFarmerScheduleFade(SpiderFarmerEntity, NumberEntity):
 
     _attr_translation_key = "schedule_fade"
     _attr_entity_category = EntityCategory.CONFIG
+    _attr_entity_registry_enabled_default = False
     _attr_native_min_value = 0
     _attr_native_max_value = 30
     _attr_native_step = 1

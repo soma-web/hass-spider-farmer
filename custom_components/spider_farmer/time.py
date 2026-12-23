@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import SpiderFarmerConfigEntry, SpiderFarmerCoordinator
-from .entity import SpiderFarmerEntity, light_schedule
+from .entity import SpiderFarmerEntity, async_track_entities, light_schedule
 
 
 async def async_setup_entry(
@@ -19,16 +19,21 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     coordinator = entry.runtime_data
-    async_add_entities(
-        SpiderFarmerScheduleTime(coordinator, serial, field)
-        for serial, state in coordinator.mqtt.states.items()
-        if light_schedule(state)
-        for field in ("startTime", "endTime")
+    async_track_entities(
+        entry,
+        async_add_entities,
+        lambda: (
+            SpiderFarmerScheduleTime(coordinator, serial, field)
+            for serial, state in coordinator.mqtt.states.items()
+            if "light" in (state.dev or {})
+            for field in ("startTime", "endTime")
+        ),
     )
 
 
 class SpiderFarmerScheduleTime(SpiderFarmerEntity, TimeEntity):
     _attr_entity_category = EntityCategory.CONFIG
+    _attr_entity_registry_enabled_default = False
 
     def __init__(self, coordinator: SpiderFarmerCoordinator, serial: str, field: str) -> None:
         key = "light_on_time" if field == "startTime" else "light_off_time"

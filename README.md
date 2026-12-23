@@ -8,6 +8,9 @@ Spider Farmer cloud – the same REST API and MQTT broker the official app uses.
 
 *Not affiliated with or endorsed by Spider Farmer.*
 
+This development fork adds to upstream 0.1.0. See [CHANGELOG.md](CHANGELOG.md)
+for the improvements, validation and current limits.
+
 ## Features
 
 | Entity | What |
@@ -75,6 +78,28 @@ by e-mail. This signs you out of the phone app once – see below.
 - This is based on reverse engineering of the app; Spider Farmer may change
   their cloud at any time.
 
+## Simple daily light window (PS5)
+
+In **Developer tools → Actions**, choose **Spider Farmer: Set daily light window**
+(`spider_farmer.set_daily_light_schedule`). Select the controller's light, then
+enter **start time**, **end time** and **brightness** (1–100%). Executing the action
+saves the window for every day and activates time-window mode. It can therefore
+change the light immediately. Times use the controller's local clock.
+
+End before start means overnight, for example 18:00–06:00. Equal times are
+rejected to avoid an ambiguous zero-/24-hour window. The action can create the
+first window even if none was returned during setup. Subsequent changes can
+use the same action or the dashboard's light-window form. The individual Light
+on/off, target-brightness and fade entities are disabled by default on new
+installations and can be enabled in the entity registry if needed. A new window
+has no sunrise/sunset fade; an existing
+window retains its fade and other unrelated light settings.
+
+This basic form accepts at most one existing window and no active planting plan;
+more complex plans remain in the official app. It is not a PPFD editor. The action
+is tested with simulated devices; physical acceptance of the new schedule write
+is still pending. No new schedule is activated automatically on installation.
+
 ## Support
 
 If you find this integration useful, you can support its development:
@@ -83,6 +108,20 @@ If you find this integration useful, you can support its development:
 
 ## Development
 
+On Linux/WSL, use the repository's command runner:
+
+```bash
+./do dev        # initialize config once and start HA at http://127.0.0.1:18124
+./do setup      # once: install test tools in .venv (Python 3.14 required)
+./do tests      # library + Home Assistant tests; no running HA/cloud needed
+./do coverage   # line/branch report + htmlcov/index.html
+./do check      # lint, formatting checks and all tests
+./do help
+```
+
+See [development/README.md](development/README.md) for restart/stop commands,
+isolation, test versions and coverage details. Run `./do` (Bash reserves `do`).
+
 The protocol library `custom_components/spider_farmer/sfcloud/` has no Home
 Assistant dependency and can be developed on any OS:
 
@@ -90,15 +129,15 @@ Assistant dependency and can be developed on any OS:
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install aiohttp "aiomqtt>=2.0.0" cryptography pytest pytest-asyncio ruff
-pytest            # library tests
+pytest tests      # library tests only
 ruff check .
 ```
 
 `scripts/sf_cli.py` talks to real hardware (`login`, `devices`, `status`, `watch`,
 `set`, `history`, `call`); run it with `--help`.
 
-Home Assistant tests (`tests_ha/`) and a development instance need Linux/WSL2
-with Python ≥ 3.14:
+The older native WSL helper below remains available as an alternative to the
+Docker lab. Home Assistant tests (`tests_ha/`) need Linux/WSL2 and Python 3.14:
 
 ```bash
 uv venv --python 3.14 ~/ha-test

@@ -9,7 +9,13 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.const import CONF_EMAIL
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_MQTT_PASSWORD, CONF_MQTT_USERNAME, CONF_TOKEN, CONF_USER_ID
+from .const import (
+    CONF_MQTT_PASSWORD,
+    CONF_MQTT_USERNAME,
+    CONF_OUTLET_NAMES,
+    CONF_TOKEN,
+    CONF_USER_ID,
+)
 from .coordinator import SpiderFarmerConfigEntry
 
 TO_REDACT = {
@@ -18,6 +24,7 @@ TO_REDACT = {
     CONF_USER_ID,
     CONF_MQTT_USERNAME,
     CONF_MQTT_PASSWORD,
+    CONF_OUTLET_NAMES,
     "deviceSerialnum",
     "deviceName",
     "deviceImg",

@@ -14,7 +14,7 @@ from homeassistant.util.percentage import (
 )
 
 from .coordinator import SpiderFarmerConfigEntry, SpiderFarmerCoordinator
-from .entity import SpiderFarmerEntity
+from .entity import SpiderFarmerEntity, async_track_entities
 
 CIRCULATION_LEVELS = (1, 10)
 DEFAULT_SHAKE_LEVEL = 5
@@ -26,14 +26,16 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     coordinator = entry.runtime_data
-    entities: list[FanEntity] = []
-    for serial, state in coordinator.mqtt.states.items():
-        dev = state.dev or {}
-        if "blower" in dev:
-            entities.append(SpiderFarmerBlower(coordinator, serial))
-        if "fan" in dev:
-            entities.append(SpiderFarmerCirculationFan(coordinator, serial))
-    async_add_entities(entities)
+
+    def discover():
+        for serial, state in coordinator.mqtt.states.items():
+            dev = state.dev or {}
+            if "blower" in dev:
+                yield SpiderFarmerBlower(coordinator, serial)
+            if "fan" in dev:
+                yield SpiderFarmerCirculationFan(coordinator, serial)
+
+    async_track_entities(entry, async_add_entities, discover)
 
 
 class _SpiderFarmerFan(SpiderFarmerEntity, FanEntity):
@@ -42,11 +44,20 @@ class _SpiderFarmerFan(SpiderFarmerEntity, FanEntity):
     def __init__(self, coordinator: SpiderFarmerCoordinator, serial: str) -> None:
         super().__init__(coordinator, serial, self._component)
         self._attr_translation_key = self._component
+        self._live_component = self._component
 
     @property
     def is_on(self) -> bool | None:
-        on = self.live(self._component).get("on")
-        return None if on is None else on == 1
+        status = self.live(self._component)
+        on = status.get("on")
+        if on is not None:
+            return on == 1 if on in (0, 1) else None
+        # PS5 automatic mode also reports {modeType: 13, level: 0} without
+        # an on field. Use the actual speed, never the stored manual setpoint.
+        level = status.get("level")
+        if isinstance(level, (int, float)) and math.isfinite(level) and level >= 0:
+            return level > 0
+        return None
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
